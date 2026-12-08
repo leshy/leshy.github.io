@@ -1,3 +1,45 @@
+#!/usr/bin/env bash
+# site builder loop + slide decks, both rendering into www/ (the one output dir)
+#
+# - the deno builder owns everything EXCEPT */slides -- it ignores slides-src/
+# - each content/*/slides-src is a slidev project:
+#     * hot-reload dev server on :3030+ (instant, media via public/ symlinks)
+#     * a watcher that rebuilds www/<page>/slides on every slides.md save,
+#       so the :3000 site copy tracks edits too (~1-2 s behind)
+
+export PATH="$HOME/.bun/bin:$PATH"
+
+pids=()
+cleanup() { kill "${pids[@]}" 2>/dev/null; }
+trap cleanup EXIT
+
+watch_deck() {
+    local src=$1
+    local stamp=""
+    while true; do
+        local now
+        now=$(stat -c %Y "$src/slides.md" 2>/dev/null)
+        if [ "$now" != "$stamp" ]; then
+            stamp=$now
+            "$src/deploy.sh" >/dev/null 2>&1 &&
+                echo "[deck] rebuilt $src -> www" ||
+                echo "[deck] BUILD FAILED: $src (run $src/deploy.sh to see why)"
+        fi
+        sleep 1
+    done
+}
+
+port=3030
+for src in content/*/slides-src; do
+    [ -f "$src/package.json" ] || continue
+    echo "slidev watcher: $src -> http://localhost:$port"
+    (cd "$src" && bunx slidev --port "$port" >/dev/null 2>&1) &
+    pids+=($!)
+    watch_deck "$src" &
+    pids+=($!)
+    port=$((port + 1))
+done
+
 rundev()
 {
     deno run -A builder/build.ts --src content --dest www --watch --serve

@@ -33,6 +33,18 @@ jobs:
       - name: Build site
         run: deno run -A builder/build.ts --src content --dest www
 
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Build slide decks
+        run: |
+          for src in content/*/slides-src; do
+            [ -f "$src/package.json" ] || continue
+            page=$(basename "$(dirname "$src")")
+            (cd "$src" && bun install --frozen-lockfile && bunx slidev build \
+              --base "/$page/slides/" --out "../../../www/$page/slides")
+          done
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

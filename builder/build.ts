@@ -16,7 +16,7 @@ const args = parse(Deno.args, {
     string: ["src", "dest", "root"],
     boolean: ["watch", "serve", "help"],
     default: {
-        dest: "./web",
+        dest: "./www",
         watch: false,
         serve: false,
         help: false,
@@ -59,7 +59,7 @@ await ensureLibs()
 const negate = (glob: string) => `!${glob}`
 const extension = (...exts: string[]) =>
     `*.+(${[...exts, ...exts.map((x) => x.toUpperCase())].join("|")})`
-const ignoresGlob = ["!**/.git/**"]
+const ignoresGlob = ["!**/.git/**", "!**/slides-src/**"]
 
 const contentDir = args.src + "/**/"
 const destDir = args.dest
@@ -68,7 +68,14 @@ const orgGlob = contentDir + extension("org")
 const imagesGlob = contentDir + extension("jpg", "jpeg", "png", "gif")
 const svgGlob = contentDir + extension("svg")
 
-const miscContentGlob = [`${contentDir}*`, negate(imagesGlob), negate(svgGlob)]
+const miscContentGlob = [
+    `${contentDir}*`,
+    negate(imagesGlob),
+    negate(svgGlob),
+    // slide deck SOURCES (slidev projects) build separately via their deploy.sh;
+    // only their built sibling `slides/` dir ships. node_modules stays out.
+    negate(`${contentDir}slides-src/**`),
+]
 
 const staticDir = join(args.root, "static")
 const pandocDir = join(args.root, "pandoc")
